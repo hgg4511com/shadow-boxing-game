@@ -151,7 +151,7 @@ const ASSET_DATA = {"playerReady":"data:image/webp;base64,UklGRuaOAABXRUJQVlA4WA
 /* GitHub Pages 카메라 주소를 입력하세요. */
 const CAMERA_PAGE_URL = "https://hgg4511com.github.io/shadow-boxing-camera/";
 const CAMERA_ORIGIN = (()=>{try{return new URL(CAMERA_PAGE_URL).origin}catch(e){return ""}})();
-let cameraConnected=false,currentPose="neutral",previousPose="neutral";
+let cameraConnected=false,battleConnectRequested=false,currentPose="neutral",previousPose="neutral";
 const tested={guard:false,jab:false,upper:false};
 const cameraFrame=document.getElementById("cameraFrame");
 function showScreen(id){
@@ -179,12 +179,19 @@ connectCamera();
 window.addEventListener("message",event=>{
  if(event.origin!==CAMERA_ORIGIN)return;
  const d=event.data;if(!d||typeof d!=="object")return;
+ if(d.type==="SHADOW_BOXING_CONNECT_REQUEST"){
+  // 카메라 페이지의 버튼을 실제로 눌렀을 때만 전투 시작 요청으로 인정합니다.
+  if(document.getElementById("match").classList.contains("active")){
+   battleConnectRequested=true;
+   if(cameraConnected)startMatch();
+  }
+  return;
+ }
  if(d.type==="SHADOW_BOXING_READY"){
   cameraConnected=true;
   setCameraStatus("카메라 연결 및 인식 모델 로딩 완료!");
-  // 테스트 화면에서는 자동 전환/자동 시작을 하지 않습니다.
-  // 전투 화면에서 연결 완료 신호를 받은 경우에만 5초 카운트다운을 시작합니다.
-  if(document.getElementById("match").classList.contains("active") && !game.active && !game.countdownInterval) startMatch();
+  // 전투 화면에서 카메라 연결 버튼을 누른 경우에만 카운트다운을 시작합니다.
+  if(document.getElementById("match").classList.contains("active") && battleConnectRequested && !game.active && !game.countdownInterval) startMatch();
   return;
  }
  if(d.type==="SHADOW_BOXING_ERROR"){cameraConnected=false;setCameraStatus("카메라 오류: "+(d.message||"알 수 없는 오류"));return;}
@@ -221,16 +228,18 @@ function updateHUD(){
  document.getElementById("timer").textContent=game.time;
 }
 function enterMatch(){
- // 테스트 화면의 게임 시작 버튼은 전투 화면으로만 이동합니다.
- // 카메라 연결 전에는 카운트다운이나 전투가 시작되지 않습니다.
+ // 게임 시작은 전투 화면으로 이동만 합니다. 카메라 버튼을 누르기 전에는 절대 시작하지 않습니다.
+ battleConnectRequested=false;
  showScreen("match");
- document.getElementById("actionDisplay").textContent=cameraConnected?"카메라 연결 완료! 경기를 준비합니다.":"카메라 화면에서 '카메라 연결'을 눌러 주세요.";
- if(cameraConnected) startMatch();
+ document.getElementById("countdownOverlay").style.display="none";
+ document.getElementById("actionDisplay").textContent="전투 화면에서 '카메라 연결'을 눌러 주세요.";
 }
 function startMatch(){
  if(!document.getElementById("match").classList.contains("active"))return;
- if(!cameraConnected){setCameraStatus("전투 화면에서 '카메라 연결'을 눌러 주세요.");return;}
+ if(!battleConnectRequested)return;
+ if(!cameraConnected){setCameraStatus("카메라 연결 및 인식 모델 로딩을 기다리는 중입니다.");return;}
  if(game.active||game.countdownInterval)return;
+ battleConnectRequested=false;
  game.roundToken++;const token=game.roundToken;
  clearInterval(game.timerInterval);clearInterval(game.countdownInterval);cancelAnimationFrame(game.raf);
  game.active=false;game.playerHP=100;game.enemyHP=100;game.time=60;
@@ -258,9 +267,16 @@ function startMatch(){
  },1000);
 }
 function restartMatch(){
- // 재대전 시 카메라 연결 상태를 유지하고 5초 카운트다운을 다시 시작합니다.
+ // 재대전은 전투 화면으로 돌아가기만 합니다. 카메라 버튼을 다시 눌러야 카운트다운이 시작됩니다.
+ game.roundToken++;
+ game.active=false;
+ clearInterval(game.timerInterval);
+ clearInterval(game.countdownInterval);game.countdownInterval=null;
+ cancelAnimationFrame(game.raf);
+ battleConnectRequested=false;
+ document.getElementById("countdownOverlay").style.display="none";
  showScreen("match");
- if(cameraConnected)startMatch();else document.getElementById("actionDisplay").textContent="카메라 화면에서 '카메라 연결'을 눌러 주세요.";
+ document.getElementById("actionDisplay").textContent="다시 시작하려면 '카메라 연결'을 눌러 주세요.";
 }
 function playerAttack(type){
  if(!game.active||performance.now()<game.playerPoseUntil)return;
