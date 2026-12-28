@@ -154,6 +154,7 @@ let cameraConnected=false,currentPose="neutral",previousPose="neutral";
 const tested={guard:false,jab:false,upper:false};
 const cameraFrame=document.getElementById("cameraFrame");
 function showScreen(id){
+ // cameraPanel/iframe은 DOM에서 제거하지 않고 이동만 하므로 카메라 스트림과 MediaPipe가 유지됩니다.
  document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
  document.getElementById(id).classList.add("active");
  if(id==="match"){
@@ -242,11 +243,14 @@ function startMatch(){
   }
  },1000);
 }
-function restartMatch(){startMatch();}
+function restartMatch(){
+ // 재대전 시 startMatch만 호출합니다. cameraFrame을 새로고침하거나 카메라를 재시작하지 않습니다.
+ startMatch();
+}
 function playerAttack(type){
  if(!game.active||performance.now()<game.playerPoseUntil)return;
  const now=performance.now(),enemyGuarding=game.enemyPose==="guard";
- const base=type==="upper"?15:7;
+ const base=type==="upper"?13:6; // 기존 피해량에서 15% 감소 (15→13, 7→6)
  const damage=enemyGuarding?Math.max(1,Math.round(base*.25)):base;
  game.enemyHP=Math.max(0,game.enemyHP-damage);game.playerAttacks++;
  game.playerPose=type;game.playerPoseUntil=now+(type==="upper"?460:380);
@@ -271,7 +275,7 @@ function resolveEnemyAttack(now){
  if(!game.attackResolveAt||now<game.attackResolveAt)return;
  game.attackResolveAt=0;
  const guarding=currentPose==="guard";
- const base=Math.max(1,Math.round((8+Math.floor(Math.random()*5))*.7));
+ const base=Math.max(1,Math.round((8+Math.floor(Math.random()*5))*.7)-1); // 기존 30% 너프에 추가로 1 피해 감소
  const damage=guarding?Math.max(1,Math.round(base*.2)):base;
  game.playerHP=Math.max(0,game.playerHP-damage);
  if(guarding)game.playerGuards++;
