@@ -189,7 +189,7 @@ window.addEventListener("message",event=>{
  }
  if(d.type==="SHADOW_BOXING_READY"){
   cameraConnected=true;
-  setCameraStatus("카메라 연결 및 인식 모델 로딩 완료!");
+  setCameraStatus("화면이 어둡다면 카메라 연결 버튼을 다시 눌러주세요");
   // 전투 화면에서 카메라 연결 버튼을 누른 경우에만 카운트다운을 시작합니다.
   if(document.getElementById("match").classList.contains("active") && battleConnectRequested && !game.active && !game.countdownInterval) startMatch();
   return;
